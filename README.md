@@ -3,7 +3,7 @@
 A modified distribution of [Aedif's Token Variant Art 6.1.3](https://github.com/Aedif/TokenVariants/tree/6.1.3), for Foundry VTT v13. Original code and assets are credited to Aedif; this repository contains the folder extension and reproducible packaging workflow. GPL-3.0.
 
 ## Installation
-Install with the manifest URL (once release 6.1.7 is published):
+Install with the manifest URL (once release 6.1.8 is published):
 https://raw.githubusercontent.com/Daikaze/Variant-art-NeW/main/module.json
 
 Keep a backup before updating. This replaces token-variants, retaining its original module ID, configuration and flags. lib-wrapper is required. Do not install alongside the upstream version. A runtime test in Foundry is still required.
@@ -22,3 +22,6 @@ Fixed compressed/overlapping token rows using definite 80px grid tracks and boun
 
 ## 6.1.7
 Import Folder in the HUD toolbar: select a Foundry File Picker directory and import all supported image/video files directly into the selected actor folder (or create one from All tokens/Unfiled). Imported variants are persisted on the actor and available to authorized HUD users. No files are copied or deleted; nested directories are not traversed. The build patches the pinned upstream source using patch-upstream.py and rebuilds the bundle.
+
+## 6.1.8
+Keep the token browser open during folder moves, including actor-update HUD rerenders. Move mode uses an inline destination selector and stays active for repeated moves; click × to finish. Drag events are isolated from the canvas. Folder, search and scroll state are restored on move.

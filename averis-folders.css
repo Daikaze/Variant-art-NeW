@@ -56,3 +56,6 @@
 #token-hud .avtf-enabled .avtf-main-head,#token-hud .avtf-enabled .avtf-sidebar-head,#token-hud .avtf-enabled .avtf-folder-actions{flex:0 0 auto!important}
 #token-hud .avtf-enabled .avtf-folder{flex:0 0 auto!important}
 #token-hud .avtf-enabled .avtf-grid .token-variants-button-select.active{box-shadow:inset 0 0 0 1px var(--avtf-gold)}
+
+#token-hud .avtf-enabled .avtf-move-destination{display:block;width:100%;height:25px;margin:2px 0 4px;padding:2px 5px;color:var(--avtf-text);background:#101115;border:1px solid var(--avtf-line);border-radius:4px;font-size:12px}
+#token-hud .avtf-enabled .avtf-move-destination option{background:#212228;color:#eeeae2}

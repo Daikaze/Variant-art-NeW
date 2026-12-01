@@ -26,6 +26,51 @@ async function mutate(s,fn){
  const task=old.catch(()=>{}).then(async()=>{const d=read(s.actor);fn(d);await s.actor.setFlag(NS,FLAG,d);s.data=read(s.actor);if(s.palette.isConnected)draw(s);});
  pending.set(id,task);try{await task;}finally{if(pending.get(id)===task)pending.delete(id);}
 }
+// Keep the same HUD browser alive during a folder-only actor flag update.
+let moving=null;
+function snapshot(s){
+ return {docId:s.doc.id,sceneId:canvas.scene?.id,actorId:actorKey(s.actor),query:s.query,scroll:s.grid.scrollTop,folderScroll:s.bar.querySelector('.avtf-folders')?.scrollTop||0,picking:s.picking,destination:s.destination,original:s,restoring:null};
+}
+function applySnapshot(s,keep){
+ s.query=keep.query;s.search.value=keep.query;s.picking=keep.picking;s.destination=keep.destination;draw(s);
+ s.grid.scrollTop=keep.scroll;const list=s.bar.querySelector('.avtf-folders');if(list)list.scrollTop=keep.folderScroll;
+}
+async function restoreBrowser(keep){
+ if(!keep||moving!==keep||canvas.scene?.id!==keep.sceneId)return;
+ if(keep.restoring)return keep.restoring;
+ keep.restoring=(async()=>{
+  const token=canvas.tokens.get(keep.docId),hud=canvas.tokens.hud;
+  if(!token?.controlled||!hud||hud.document&&hud.document.id!==keep.docId)return;
+  if(!hud.rendered||!hud.element?.isConnected)await hud.bind(token);
+  if(moving!==keep||hud.document?.id!==keep.docId)return;
+  const root=hud.element,button=root?.querySelector('[data-action="tva"]');if(!button)return;
+  let palette=root.querySelector('.palette.token-variants-palette.images[data-palette="tva"]');
+  if(!palette){
+   const api=game.modules.get(NS)?.api;
+   const rendered=await api?.renderAverisPalette(hud.document);
+   if(moving!==keep||hud.document?.id!==keep.docId||!root.isConnected)return;
+   palette=root.querySelector('.palette.token-variants-palette.images[data-palette="tva"]');
+   if(!palette&&rendered?.[0]){palette=rendered[0];root.querySelector('.col.right')?.append(palette);}
+  }
+  if(!palette?.isConnected)return;
+  palette.classList.add('active');button.classList.add('active');
+  attach(palette,keep.original.actor,hud.document);
+  const s=states.get(palette);if(s){s.data=read(s.actor);applySnapshot(s,keep);}
+ })();
+ try{await keep.restoring;}finally{keep.restoring=null;}
+}
+async function moveToken(s,key,id){
+ if(!allowed(s.actor)||id===ALL||moving)return;
+ if(id!==ROOT&&!s.data.folders.some(f=>f.id===id))return;
+ const keep=snapshot(s);moving=keep;
+ try{
+  await mutate(s,d=>assign(d,key,id));
+  // Allow the actor-update HUD render to settle before restoring its palette.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  await restoreBrowser(keep);
+ }finally{if(moving===keep)moving=null;}
+}
+
 function assign(d,key,id){d.assignments=d.assignments.filter(a=>a.key!==key);if(id!==ROOT&&d.folders.some(f=>f.id===id))d.assignments.push({key,folder:id});}
 async function askName(title,initial=''){
  const wrap=make('div','avtf-dialog'),input=make('input');input.type='text';input.maxLength=60;input.value=initial;input.setAttribute('value',initial);input.placeholder='Folder name';wrap.append(input);
@@ -37,9 +82,9 @@ async function renameFolder(s){const id=current(s),f=s.data.folders.find(f=>f.id
 async function deleteFolder(s){const id=current(s);if(!s.data.folders.some(f=>f.id===id))return;const yes=await foundry.applications.api.DialogV2.confirm({window:{title:'Delete token folder?'},content:'<p>Images will be returned to Unfiled. No image files will be deleted.</p>',rejectClose:false});if(!yes)return;await mutate(s,d=>{d.folders=d.folders.filter(f=>f.id!==id);d.assignments=d.assignments.filter(a=>a.folder!==id);});go(s,ROOT);}
 function addDrop(s,e,id){
  if(!allowed(s.actor)||id===ALL)return;
- e.addEventListener('dragover',ev=>{if(!s.dragKey)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';e.classList.add('avtf-drop');});
+ e.addEventListener('dragover',ev=>{if(!s.dragKey)return;ev.preventDefault();ev.stopPropagation();ev.dataTransfer.dropEffect='move';e.classList.add('avtf-drop');});
  e.addEventListener('dragleave',()=>e.classList.remove('avtf-drop'));
- e.addEventListener('drop',ev=>{if(!s.dragKey)return;ev.preventDefault();ev.stopPropagation();e.classList.remove('avtf-drop');const key=s.dragKey;s.dragKey=null;mutate(s,d=>assign(d,key,id)).catch(report);});
+ e.addEventListener('drop',ev=>{if(!s.dragKey)return;ev.preventDefault();ev.stopPropagation();e.classList.remove('avtf-drop');const key=s.dragKey;s.dragKey=null;moveToken(s,key,id).catch(report);});
 }
 function canImport(actor){
  const api=game.modules.get(NS)?.api;
@@ -129,27 +174,21 @@ function draw(s){
  s.heading.textContent=selected===ALL?'All tokens':selected===ROOT?'Unfiled':s.data.folders.find(f=>f.id===selected)?.name||'Unfiled';
  s.controls.replaceChildren();
  if(canEdit){
-  const move=iconButton(s.picking?'times':'arrows-alt',s.picking?'Cancel move':'Move tokens: select an image',()=>{s.picking=!s.picking;draw(s);});
+  const move=iconButton(s.picking?'times':'arrows-alt',s.picking?'Cancel move':'Move tokens: select an image',()=>{s.picking=!s.picking;s.destination=ROOT;draw(s);});
   move.classList.toggle('avtf-selected',s.picking);s.controls.append(move);
   if(canImport(actor))s.controls.append(iconButton('file-import','Import images from a Foundry folder',()=>importFolder(s)));
  }
- s.hint.hidden=!s.picking;s.hint.textContent='Select an image to move it to a folder.';
+ s.hint.hidden=!s.picking;s.hint.replaceChildren();if(s.picking){const label=make('span','','Move to: '),dest=make('select','avtf-move-destination');for(const f of [{id:ROOT,name:'Unfiled'},...sorted]){const opt=make('option','',f.name);opt.value=f.id;dest.append(opt);}if(![ROOT,...sorted.map(f=>f.id)].includes(s.destination))s.destination=ROOT;dest.value=s.destination;dest.addEventListener('change',ev=>{ev.stopPropagation();s.destination=dest.value;});label.append(dest);s.hint.append(label,make('div','','Click tokens to move them. Click × to finish.'));}
  s.grid.classList.toggle('avtf-picking',s.picking);
  for(const n of nodes){
   if(canEdit){n.draggable=true;for(const img of n.querySelectorAll('img,video'))img.draggable=false;if(!s.wired.has(n)){s.wired.add(n);
-   n.addEventListener('dragstart',ev=>{if(!allowed(s.actor))return;s.dragKey=keyOf(n);ev.dataTransfer.setData('text/plain',s.dragKey);ev.dataTransfer.effectAllowed='move';});
-   n.addEventListener('dragend',()=>{s.dragKey=null;bar.querySelectorAll('.avtf-drop').forEach(x=>x.classList.remove('avtf-drop'));});
+   n.addEventListener('dragstart',ev=>{if(!allowed(s.actor))return;ev.stopPropagation();s.dragKey=keyOf(n);ev.dataTransfer.setData('text/plain',s.dragKey);ev.dataTransfer.effectAllowed='move';});
+   n.addEventListener('dragend',ev=>{ev.stopPropagation();s.dragKey=null;bar.querySelectorAll('.avtf-drop').forEach(x=>x.classList.remove('avtf-drop'));});
   }}
  }
  updateGrid(s);
 }
-async function chooseFolder(s,node){
- const content=make('div','avtf-dialog'),select=make('select'),key=keyOf(node),prev=s.data.assignments.find(a=>a.key===key)?.folder||ROOT;
- for(const f of [{id:ROOT,name:'Unfiled'},...s.data.folders]){const opt=make('option','',f.name);opt.value=f.id;select.append(opt);}
- select.value=prev;for(const opt of select.options)if(opt.value===prev)opt.setAttribute('selected','');content.append(select);
- const id=await foundry.applications.api.DialogV2.prompt({window:{title:'Move token to folder'},content:content.outerHTML,ok:{label:'Move',callback:(_e,btn)=>btn.form.querySelector('select').value},rejectClose:false});
- if(typeof id!=='string')return;await mutate(s,d=>assign(d,key,id));s.picking=false;draw(s);
-}
+async function chooseFolder(s,node){await moveToken(s,keyOf(node),s.destination||ROOT);}
 function attach(palette,actor,doc){
  if(states.has(palette))return;
  const bar=make('aside','avtf-bar'),main=make('section','avtf-main'),header=make('div','avtf-main-head'),heading=make('strong','avtf-heading'),count=make('span','avtf-count'),controls=make('div','avtf-controls');
@@ -157,12 +196,13 @@ function attach(palette,actor,doc){
  const search=make('input','avtf-search');search.type='search';search.placeholder='Filter tokens...';search.setAttribute('aria-label','Filter tokens in folder');
  const hint=make('div','avtf-hint'),grid=make('div','avtf-grid'),empty=make('div','avtf-empty');empty.hidden=true;
  const items=[...palette.querySelectorAll(':scope > .token-variants-button-select')];
- const s={palette,bar,main,heading,count,controls,search,hint,grid,empty,actor,doc,data:read(actor),wired:new WeakSet(),picking:false,dragKey:null,query:''};states.set(palette,s);
+ const s={palette,bar,main,heading,count,controls,search,hint,grid,empty,actor,doc,data:read(actor),wired:new WeakSet(),picking:false,destination:ROOT,dragKey:null,query:''};states.set(palette,s);
  grid.append(...items,empty);main.append(header,search,hint,grid);palette.append(bar,main);palette.classList.add('avtf-enabled');
  search.addEventListener('input',()=>{s.query=search.value;updateGrid(s);});
  search.addEventListener('keydown',ev=>ev.stopPropagation());
  palette.addEventListener('click',ev=>{if(!s.picking||!allowed(actor))return;const n=ev.target.closest('.token-variants-button-select');if(!n||!palette.contains(n))return;ev.preventDefault();ev.stopImmediatePropagation();chooseFolder(s,n).catch(report);},true);
- for(const e of [bar,header,search]){e.addEventListener('pointerdown',ev=>ev.stopPropagation());e.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});}
+ for(const e of [bar,header,search,hint]){e.addEventListener('pointerdown',ev=>ev.stopPropagation());e.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});}
+ for(const type of ['pointerdown','pointerup','mousedown','mouseup','dragstart','dragend','dragover','drop'])palette.addEventListener(type,ev=>ev.stopPropagation());
  for(const e of [bar,main])e.addEventListener('wheel',ev=>ev.stopPropagation(),{passive:true});
  draw(s);
 }
@@ -171,6 +211,7 @@ function installHUD(app,html,token){
  if(!root||!actor)return;
  const scan=()=>{for(const p of root.querySelectorAll('.palette.token-variants-palette.images[data-palette="tva"]'))attach(p,actor,doc);};
  observer=new MutationObserver(scan);observer.observe(root,{childList:true,subtree:true});scan();
+ if(moving?.docId===doc?.id)queueMicrotask(()=>restoreBrowser(moving).catch(report));
 }
 Hooks.on('renderTokenHUD',installHUD);
 Hooks.on('closeTokenHUD',()=>{observer?.disconnect();observer=null;});
