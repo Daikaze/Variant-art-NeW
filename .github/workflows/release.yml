@@ -1,0 +1,33 @@
+name: Build Averis Token Variant Art
+on:
+  push:
+    branches: [main]
+    paths: ['module.json', 'averis-folders.js', 'averis-folders.css', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned upstream distribution
+        run: |
+          curl --fail --location --retry 3 https://github.com/Aedif/TokenVariants/releases/download/6.1.3/token-variants.zip -o upstream.zip
+          unzip -q upstream.zip -d upstream
+          original=$(find upstream -name module.json -print -quit)
+          test -n "$original"
+          mkdir -p dist
+          cp -a "$(dirname "$original")/." dist/
+          test -f dist/bundle/token-variants.js
+          cp module.json averis-folders.js averis-folders.css dist/
+          curl --fail --location https://raw.githubusercontent.com/Aedif/TokenVariants/6.1.3/LICENSE -o dist/LICENSE
+          node --check dist/averis-folders.js
+          (cd dist && zip -qr ../token-variants.zip .)
+      - name: Publish installable package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version module.json)
+          gh release view "$version" >/dev/null 2>&1 || gh release create "$version" --title "Averis Token Variant Art $version" --notes "Based on Aedif Token Variant Art 6.1.3 (GPL-3.0). Actor-specific token folders."
+          gh release upload "$version" module.json token-variants.zip --clobber
