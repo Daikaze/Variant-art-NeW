@@ -1,1 +1,15 @@
-# Variant-art-NeW
+# Token Variant Art — Averis Folders
+
+A modified distribution of [Aedif's Token Variant Art 6.1.3](https://github.com/Aedif/TokenVariants/tree/6.1.3), for Foundry VTT v13. Original code and assets are credited to Aedif; this repository contains the folder extension and reproducible packaging workflow. GPL-3.0.
+
+## Installation
+Install with the manifest URL (once release 6.1.4 is published):
+https://raw.githubusercontent.com/Daikaze/Variant-art-NeW/main/module.json
+
+Keep a backup before updating. This replaces token-variants, retaining its original module ID, configuration and flags. lib-wrapper is required. Do not install alongside the upstream version. A runtime test in Foundry is still required.
+
+## Folders
+Open the existing TVA token HUD. Use + to create a folder, select Unfiled or All tokens, drag an image onto a folder or click Move tokens and select an image. Rename and Delete appear within custom folders. Deleting folders does not delete image files. Folder flags are saved on the world Actor. Only owners and GMs can manage folders. Original image permissions and switching are retained. The folders organize existing available variants, not physical files.
+
+## Source and build
+The original corresponding source is pinned at https://github.com/Aedif/TokenVariants/tree/6.1.3 (including its build configuration); the extension source is averis-folders.js and averis-folders.css. GitHub Actions downloads the original published distribution, adds the extension and patched manifest, and publishes a zip. See LICENSE.

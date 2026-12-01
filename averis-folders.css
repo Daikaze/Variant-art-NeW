@@ -1,0 +1,10 @@
+#token-hud .avtf-enabled .avtf-filtered{display:none!important}
+#token-hud .avtf-enabled .avtf-bar{grid-column:1/-1;min-width:0;width:300px;max-width:100%;padding:7px;box-sizing:border-box;background:#19191e;color:#eee;border:1px solid #6c604b;border-radius:5px;font:13px/1.3 var(--font-primary,sans-serif);cursor:default;pointer-events:auto}
+#token-hud .avtf-enabled .avtf-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+#token-hud .avtf-enabled .avtf-title{flex:1;font-size:13px;color:#edcf93}
+#token-hud .avtf-enabled .avtf-folders{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}
+#token-hud .avtf-enabled .avtf-button{width:auto;min-width:0;height:auto;min-height:24px;padding:3px 7px;line-height:1.2;font-size:12px;white-space:normal;overflow-wrap:anywhere;max-width:100%;border:1px solid #756951;border-radius:4px;background:#302d2b;color:#eee;cursor:pointer;box-shadow:none;pointer-events:auto}
+#token-hud .avtf-enabled .avtf-selected{background:#655031;border-color:#e4bf79;color:#fff}
+#token-hud .avtf-enabled .avtf-drop{outline:2px solid #e4bf79}
+#token-hud .avtf-enabled .avtf-hint{color:#bdb5a8;font-size:11px}
+.avtf-dialog input,.avtf-dialog select{width:100%;box-sizing:border-box}
