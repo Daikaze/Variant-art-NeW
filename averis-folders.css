@@ -38,3 +38,21 @@
 #token-hud .avtf-enabled .avtf-empty{grid-column:1/-1;text-align:center;padding:24px 6px}
 #token-hud .avtf-enabled .avtf-picking .token-variants-button-select{cursor:crosshair;border-style:dashed!important}
 .avtf-dialog input,.avtf-dialog select{width:100%;box-sizing:border-box}
+
+/* 6.1.6: definite row and thumbnail sizes; avoid implicit-grid shrink/overlap. */
+#token-hud .avtf-enabled .avtf-grid{
+ grid-auto-rows:80px!important;align-items:start!important;align-content:start!important;
+ min-width:0!important;flex:1 1 0!important;overflow-y:auto!important;overflow-x:hidden!important;
+}
+#token-hud .avtf-enabled .avtf-grid .token-variants-button-select{
+ height:80px!important;min-height:80px!important;max-height:80px!important;
+ aspect-ratio:auto!important;align-self:start!important;position:relative!important;
+}
+#token-hud .avtf-enabled .avtf-grid .token-variants-button-image{
+ position:absolute!important;inset:3px!important;width:calc(100% - 6px)!important;
+ height:calc(100% - 6px)!important;max-width:none!important;max-height:none!important;
+ object-fit:contain!important;
+}
+#token-hud .avtf-enabled .avtf-main-head,#token-hud .avtf-enabled .avtf-sidebar-head,#token-hud .avtf-enabled .avtf-folder-actions{flex:0 0 auto!important}
+#token-hud .avtf-enabled .avtf-folder{flex:0 0 auto!important}
+#token-hud .avtf-enabled .avtf-grid .token-variants-button-select.active{box-shadow:inset 0 0 0 1px var(--avtf-gold)}
