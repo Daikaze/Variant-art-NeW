@@ -18,7 +18,7 @@ function make(tag,cls,label){const e=document.createElement(tag);if(cls)e.classN
 function report(e){console.error('TVA Folders',e);ui.notifications.error('Token folders: '+(e.message??e));}
 function button(label,title,action){const b=make('button','avtf-button',label);b.type='button';b.title=title;b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();Promise.resolve().then(action).catch(report);});return b;}
 function current(s){const id=selections.get(actorKey(s.actor))||ROOT;return [ROOT,ALL].includes(id)||s.data.folders.some(f=>f.id===id)?id:ROOT;}
-function go(s,id){selections.set(actorKey(s.actor),id);s.picking=false;draw(s);}
+function go(s,id){selections.set(actorKey(s.actor),id);s.picking=false;s.query='';s.search.value='';s.grid.scrollTop=0;draw(s);}
 async function mutate(s,fn){
  if(!allowed(s.actor))return;
  const id=actorKey(s.actor),old=pending.get(id)||Promise.resolve();
@@ -40,32 +40,50 @@ function addDrop(s,e,id){
  e.addEventListener('dragleave',()=>e.classList.remove('avtf-drop'));
  e.addEventListener('drop',ev=>{if(!s.dragKey)return;ev.preventDefault();ev.stopPropagation();e.classList.remove('avtf-drop');const key=s.dragKey;s.dragKey=null;mutate(s,d=>assign(d,key,id)).catch(report);});
 }
+function icon(name){const i=make('i','fas fa-'+name);i.setAttribute('aria-hidden','true');return i;}
+function iconButton(name,title,action){const b=button('',title,action);b.classList.add('avtf-icon-button');b.setAttribute('aria-label',title);b.append(icon(name));return b;}
+function updateGrid(s){
+ const selected=current(s),q=s.query.trim().toLowerCase(),map=new Map(s.data.assignments.map(a=>[a.key,a.folder]));
+ let shown=0;
+ for(const n of s.grid.querySelectorAll('.token-variants-button-select')){
+  const folder=map.get(keyOf(n))||ROOT;
+  const match=(selected===ALL||folder===selected)&&(!q||[n.dataset.filename,n.dataset.name].some(v=>v?.toLowerCase().includes(q)));
+  n.classList.toggle('avtf-filtered',!match);if(match)shown++;
+ }
+ s.empty.hidden=shown!==0;s.empty.textContent=q?'No matching tokens.':'No tokens in this folder.';
+ s.count.textContent=shown+' '+(shown===1?'token':'tokens');
+}
 function draw(s){
- const {palette,bar,actor}=s,selected=current(s),canEdit=allowed(actor),map=new Map(s.data.assignments.map(a=>[a.key,a.folder]));
- const nodes=[...palette.querySelectorAll(':scope > .token-variants-button-select')];
+ const {bar,actor}=s,selected=current(s),canEdit=allowed(actor),map=new Map(s.data.assignments.map(a=>[a.key,a.folder]));
+ const nodes=[...s.grid.querySelectorAll('.token-variants-button-select')];
  const matching=id=>nodes.filter(n=>id===ALL||(map.get(keyOf(n))||ROOT)===id).length;
  bar.replaceChildren();
- const top=make('div','avtf-row');top.append(make('strong','avtf-title','Token folders'));if(canEdit)top.append(button('+','Create folder',()=>addFolder(s)));bar.append(top);
+ const top=make('div','avtf-sidebar-head');top.append(make('strong','avtf-title','Folders'));if(canEdit)top.append(iconButton('folder-plus','Create folder',()=>addFolder(s)));bar.append(top);
  const folders=make('div','avtf-folders');
- for(const f of [{id:ROOT,name:'Unfiled'},{id:ALL,name:'All tokens'},...s.data.folders]){
-  const b=button((f.id===ROOT?'▤':f.id===ALL?'▦':'▸')+' '+f.name+' ('+matching(f.id)+')',f.name,()=>go(s,f.id));
+ const sorted=[...s.data.folders].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+ for(const f of [{id:ALL,name:'All tokens'},{id:ROOT,name:'Unfiled'},...sorted]){
+  const b=button('',f.name,()=>go(s,f.id));b.classList.add('avtf-folder');b.append(icon(f.id===ALL?'th-large':f.id===selected?'folder-open':'folder'),make('span','avtf-folder-name',f.name),make('span','avtf-folder-count',String(matching(f.id))));
   b.classList.toggle('avtf-selected',selected===f.id);b.setAttribute('aria-pressed',String(selected===f.id));addDrop(s,b,f.id);folders.append(b);
  }
  bar.append(folders);
- const actions=make('div','avtf-row avtf-actions');
- if(canEdit){
-  const move=button(s.picking?'Cancel move':'Move tokens','Click a token to choose a folder',()=>{s.picking=!s.picking;draw(s);});move.classList.toggle('avtf-selected',s.picking);actions.append(move);
-  if(![ROOT,ALL].includes(selected))actions.append(button('Rename','Rename folder',()=>renameFolder(s)),button('Delete','Delete folder (keep images)',()=>deleteFolder(s)));
+ if(canEdit&&! [ROOT,ALL].includes(selected)){
+  const actions=make('div','avtf-folder-actions');actions.append(iconButton('pen','Rename folder',()=>renameFolder(s)),iconButton('trash','Delete folder (keep images)',()=>deleteFolder(s)));bar.append(actions);
  }
- if(s.picking)actions.append(make('span','avtf-hint','Choose an image.'));if(actions.childNodes.length)bar.append(actions);
- if(!matching(selected))bar.append(make('div','avtf-hint','No tokens in this folder.'));
+ s.heading.textContent=selected===ALL?'All tokens':selected===ROOT?'Unfiled':s.data.folders.find(f=>f.id===selected)?.name||'Unfiled';
+ s.controls.replaceChildren();
+ if(canEdit){
+  const move=iconButton(s.picking?'times':'arrows-alt',s.picking?'Cancel move':'Move tokens: select an image',()=>{s.picking=!s.picking;draw(s);});
+  move.classList.toggle('avtf-selected',s.picking);s.controls.append(move);
+ }
+ s.hint.hidden=!s.picking;s.hint.textContent='Select an image to move it to a folder.';
+ s.grid.classList.toggle('avtf-picking',s.picking);
  for(const n of nodes){
-  n.classList.toggle('avtf-filtered',selected!==ALL&&(map.get(keyOf(n))||ROOT)!==selected);
-  if(canEdit){n.draggable=true;if(!s.wired.has(n)){s.wired.add(n);
+  if(canEdit){n.draggable=true;for(const img of n.querySelectorAll('img,video'))img.draggable=false;if(!s.wired.has(n)){s.wired.add(n);
    n.addEventListener('dragstart',ev=>{if(!allowed(s.actor))return;s.dragKey=keyOf(n);ev.dataTransfer.setData('text/plain',s.dragKey);ev.dataTransfer.effectAllowed='move';});
    n.addEventListener('dragend',()=>{s.dragKey=null;bar.querySelectorAll('.avtf-drop').forEach(x=>x.classList.remove('avtf-drop'));});
   }}
  }
+ updateGrid(s);
 }
 async function chooseFolder(s,node){
  const content=make('div','avtf-dialog'),select=make('select'),key=keyOf(node),prev=s.data.assignments.find(a=>a.key===key)?.folder||ROOT;
@@ -76,10 +94,19 @@ async function chooseFolder(s,node){
 }
 function attach(palette,actor){
  if(states.has(palette))return;
- const bar=make('div','avtf-bar'),s={palette,bar,actor,data:read(actor),wired:new WeakSet(),picking:false,dragKey:null};states.set(palette,s);
- palette.prepend(bar);palette.classList.add('avtf-enabled');
+ const bar=make('aside','avtf-bar'),main=make('section','avtf-main'),header=make('div','avtf-main-head'),heading=make('strong','avtf-heading'),count=make('span','avtf-count'),controls=make('div','avtf-controls');
+ header.append(heading,count,controls);
+ const search=make('input','avtf-search');search.type='search';search.placeholder='Filter tokens...';search.setAttribute('aria-label','Filter tokens in folder');
+ const hint=make('div','avtf-hint'),grid=make('div','avtf-grid'),empty=make('div','avtf-empty');empty.hidden=true;
+ const items=[...palette.querySelectorAll(':scope > .token-variants-button-select')];
+ const s={palette,bar,main,heading,count,controls,search,hint,grid,empty,actor,data:read(actor),wired:new WeakSet(),picking:false,dragKey:null,query:''};states.set(palette,s);
+ grid.append(...items,empty);main.append(header,search,hint,grid);palette.append(bar,main);palette.classList.add('avtf-enabled');
+ search.addEventListener('input',()=>{s.query=search.value;updateGrid(s);});
+ search.addEventListener('keydown',ev=>ev.stopPropagation());
  palette.addEventListener('click',ev=>{if(!s.picking||!allowed(actor))return;const n=ev.target.closest('.token-variants-button-select');if(!n||!palette.contains(n))return;ev.preventDefault();ev.stopImmediatePropagation();chooseFolder(s,n).catch(report);},true);
- bar.addEventListener('pointerdown',ev=>ev.stopPropagation());bar.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});draw(s);
+ for(const e of [bar,header,search]){e.addEventListener('pointerdown',ev=>ev.stopPropagation());e.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});}
+ for(const e of [bar,main])e.addEventListener('wheel',ev=>ev.stopPropagation(),{passive:true});
+ draw(s);
 }
 function installHUD(app,html,token){
  observer?.disconnect();const root=html instanceof HTMLElement?html:html?.[0]||app.element,doc=app.document||token,actor=game.actors.get(doc?.actorId??token?.actorId);

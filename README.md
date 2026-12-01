@@ -3,7 +3,7 @@
 A modified distribution of [Aedif's Token Variant Art 6.1.3](https://github.com/Aedif/TokenVariants/tree/6.1.3), for Foundry VTT v13. Original code and assets are credited to Aedif; this repository contains the folder extension and reproducible packaging workflow. GPL-3.0.
 
 ## Installation
-Install with the manifest URL (once release 6.1.4 is published):
+Install with the manifest URL (once release 6.1.5 is published):
 https://raw.githubusercontent.com/Daikaze/Variant-art-NeW/main/module.json
 
 Keep a backup before updating. This replaces token-variants, retaining its original module ID, configuration and flags. lib-wrapper is required. Do not install alongside the upstream version. A runtime test in Foundry is still required.
@@ -13,3 +13,6 @@ Open the existing TVA token HUD. Use + to create a folder, select Unfiled or All
 
 ## Source and build
 The original corresponding source is pinned at https://github.com/Aedif/TokenVariants/tree/6.1.3 (including its build configuration); the extension source is averis-folders.js and averis-folders.css. GitHub Actions downloads the original published distribution, adds the extension and patched manifest, and publishes a zip. See LICENSE.
+
+## 6.1.5
+Two-pane dark HUD layout, scrollable folder sidebar and image grid, full-opacity thumbnails, compact icon controls and local filename filtering. Existing actor folder data is preserved.
