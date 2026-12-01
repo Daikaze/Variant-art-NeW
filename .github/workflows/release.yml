@@ -2,7 +2,7 @@ name: Build Averis Token Variant Art
 on:
   push:
     branches: [main]
-    paths: ['module.json', 'averis-folders.js', 'averis-folders.css', '.github/workflows/release.yml']
+    paths: ['module.json', 'averis-folders.js', 'averis-folders.css', 'patch-upstream.py', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,6 +20,13 @@ jobs:
           mkdir -p dist
           cp -a "$(dirname "$original")/." dist/
           test -f dist/bundle/token-variants.js
+          curl --fail --location --retry 3 https://codeload.github.com/Aedif/TokenVariants/tar.gz/refs/tags/6.1.3 -o source.tar.gz
+          mkdir -p source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+          python3 patch-upstream.py
+          (cd source && npm install --no-audit --no-fund && npm run build)
+          cp source/token-variants/bundle/token-variants.js dist/bundle/
+          if [ -f source/token-variants/bundle/token-variants.js.map ]; then cp source/token-variants/bundle/token-variants.js.map dist/bundle/; fi
           cp module.json averis-folders.js averis-folders.css dist/
           curl --fail --location https://raw.githubusercontent.com/Aedif/TokenVariants/6.1.3/LICENSE -o dist/LICENSE
           node --check dist/averis-folders.js
