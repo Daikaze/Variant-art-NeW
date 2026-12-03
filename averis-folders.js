@@ -13,13 +13,14 @@ function read(actor){
  const ids=new Set(folders.map(f=>f.id));
  const assignments=Array.isArray(raw?.assignments)?raw.assignments.filter(a=>a&&typeof a.key==='string'&&ids.has(a.folder)).map(a=>({key:a.key,folder:a.folder})):[];
  const imports=Array.isArray(raw?.imports)?raw.imports.filter(v=>v&&typeof v.path==='string'&&typeof v.name==='string').map(v=>({path:v.path,name:v.name})):[];
- return {folders,assignments,imports};
+ const removed=Array.isArray(raw?.removed)?[...new Set(raw.removed.filter(p=>typeof p==='string').map(decoded))]:[];
+ return {folders,assignments,imports,removed};
 }
 function make(tag,cls,label){const e=document.createElement(tag);if(cls)e.className=cls;if(label!==undefined)e.textContent=label;return e;}
 function report(e){console.error('TVA Folders',e);ui.notifications.error('Token folders: '+(e.message??e));}
 function button(label,title,action){const b=make('button','avtf-button',label);b.type='button';b.title=title;b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();Promise.resolve().then(action).catch(report);});return b;}
 function current(s){const id=selections.get(actorKey(s.actor))||ROOT;return [ROOT,ALL].includes(id)||s.data.folders.some(f=>f.id===id)?id:ROOT;}
-function go(s,id){selections.set(actorKey(s.actor),id);s.picking=false;s.query='';s.search.value='';s.grid.scrollTop=0;draw(s);}
+function go(s,id){selections.set(actorKey(s.actor),id);s.picking=false;s.deleting=false;s.query='';s.search.value='';s.grid.scrollTop=0;draw(s);}
 async function mutate(s,fn){
  if(!allowed(s.actor))return;
  const id=actorKey(s.actor),old=pending.get(id)||Promise.resolve();
@@ -29,10 +30,10 @@ async function mutate(s,fn){
 // Keep the same HUD browser alive during a folder-only actor flag update.
 let moving=null;
 function snapshot(s){
- return {docId:s.doc.id,sceneId:canvas.scene?.id,actorId:actorKey(s.actor),query:s.query,scroll:s.grid.scrollTop,folderScroll:s.bar.querySelector('.avtf-folders')?.scrollTop||0,picking:s.picking,destination:s.destination,original:s,restoring:null};
+ return {docId:s.doc.id,sceneId:canvas.scene?.id,actorId:actorKey(s.actor),query:s.query,scroll:s.grid.scrollTop,folderScroll:s.bar.querySelector('.avtf-folders')?.scrollTop||0,picking:s.picking,deleting:s.deleting,destination:s.destination,original:s,restoring:null};
 }
 function applySnapshot(s,keep){
- s.query=keep.query;s.search.value=keep.query;s.picking=keep.picking;s.destination=keep.destination;draw(s);
+ s.query=keep.query;s.search.value=keep.query;s.picking=keep.picking;s.deleting=keep.deleting;s.destination=keep.destination;draw(s);
  s.grid.scrollTop=keep.scroll;const list=s.bar.querySelector('.avtf-folders');if(list)list.scrollTop=keep.folderScroll;
 }
 async function restoreBrowser(keep){
@@ -71,6 +72,30 @@ async function moveToken(s,key,id){
  }finally{if(moving===keep)moving=null;}
 }
 
+// Deletion removes actor-local variants, never the source image or scene token.
+function pathOfKey(key){try{return decoded(JSON.parse(key)[0]);}catch{return '';}}
+function removeVariant(d,path){
+ d.imports=d.imports.filter(v=>decoded(v.path)!==path);
+ d.assignments=d.assignments.filter(a=>pathOfKey(a.key)!==path);
+ if(!d.removed.includes(path))d.removed.push(path);
+}
+async function deleteToken(s,node){
+ if(!allowed(s.actor)||moving||s.confirming)return;
+ const path=decoded(node.dataset.name);if(!path||s.data.removed.includes(path))return;
+ const keep=snapshot(s);
+ const msg=make('p','','Remove "'+(node.dataset.filename||baseName(path))+'" from this actor\'s token variants? The image file and current token appearance will not be deleted.');
+ s.confirming=true;
+ try{
+  const yes=await foundry.applications.api.DialogV2.confirm({window:{title:'Delete token variant?'},content:msg.outerHTML,rejectClose:false});
+  if(!yes||!allowed(s.actor)||moving)return;
+  moving=keep;
+  try{
+   await mutate(s,d=>removeVariant(d,path));
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await restoreBrowser(keep);
+  }finally{if(moving===keep)moving=null;}
+ }finally{s.confirming=false;}
+}
 function assign(d,key,id){d.assignments=d.assignments.filter(a=>a.key!==key);if(id!==ROOT&&d.folders.some(f=>f.id===id))d.assignments.push({key,folder:id});}
 async function askName(title,initial=''){
  const wrap=make('div','avtf-dialog'),input=make('input');input.type='text';input.maxLength=60;input.value=initial;input.setAttribute('value',initial);input.placeholder='Folder name';wrap.append(input);
@@ -131,6 +156,7 @@ function importFolder(s){
 function addImported(d,files,folderId,s){
  const seen=new Set(d.imports.map(v=>JSON.stringify([v.path,v.name])));
  for(const path of files){
+  d.removed=d.removed.filter(p=>p!==decoded(path));
   const name=baseName(path);if(!name)continue;
   const key=JSON.stringify([path,name]);
   if(!seen.has(key)){d.imports.push({path,name});seen.add(key);}
@@ -146,10 +172,10 @@ function icon(name){const i=make('i','fas fa-'+name);i.setAttribute('aria-hidden
 function iconButton(name,title,action){const b=button('',title,action);b.classList.add('avtf-icon-button');b.setAttribute('aria-label',title);b.append(icon(name));return b;}
 function updateGrid(s){
  const selected=current(s),q=s.query.trim().toLowerCase(),map=new Map(s.data.assignments.map(a=>[a.key,a.folder]));
- let shown=0;
+ let shown=0;const removed=new Set(s.data.removed);
  for(const n of s.grid.querySelectorAll('.token-variants-button-select')){
   const folder=map.get(keyOf(n))||ROOT;
-  const match=(selected===ALL||folder===selected)&&(!q||[n.dataset.filename,n.dataset.name].some(v=>v?.toLowerCase().includes(q)));
+  const match=!removed.has(decoded(n.dataset.name))&&(selected===ALL||folder===selected)&&(!q||[n.dataset.filename,n.dataset.name].some(v=>v?.toLowerCase().includes(q)));
   n.classList.toggle('avtf-filtered',!match);if(match)shown++;
  }
  s.empty.hidden=shown!==0;s.empty.textContent=q?'No matching tokens.':'No tokens in this folder.';
@@ -158,7 +184,8 @@ function updateGrid(s){
 function draw(s){
  const {bar,actor}=s,selected=current(s),canEdit=allowed(actor),map=new Map(s.data.assignments.map(a=>[a.key,a.folder]));
  const nodes=[...s.grid.querySelectorAll('.token-variants-button-select')];
- const matching=id=>nodes.filter(n=>id===ALL||(map.get(keyOf(n))||ROOT)===id).length;
+ const removed=new Set(s.data.removed);
+ const matching=id=>nodes.filter(n=>!removed.has(decoded(n.dataset.name))&&(id===ALL||(map.get(keyOf(n))||ROOT)===id)).length;
  bar.replaceChildren();
  const top=make('div','avtf-sidebar-head');top.append(make('strong','avtf-title','Folders'));if(canEdit)top.append(iconButton('folder-plus','Create folder',()=>addFolder(s)));bar.append(top);
  const folders=make('div','avtf-folders');
@@ -174,15 +201,19 @@ function draw(s){
  s.heading.textContent=selected===ALL?'All tokens':selected===ROOT?'Unfiled':s.data.folders.find(f=>f.id===selected)?.name||'Unfiled';
  s.controls.replaceChildren();
  if(canEdit){
-  const move=iconButton(s.picking?'times':'arrows-alt',s.picking?'Cancel move':'Move tokens: select an image',()=>{s.picking=!s.picking;s.destination=ROOT;draw(s);});
+  const move=iconButton(s.picking?'times':'arrows-alt',s.picking?'Cancel move':'Move tokens: select an image',()=>{s.picking=!s.picking;s.deleting=false;s.destination=ROOT;draw(s);});
   move.classList.toggle('avtf-selected',s.picking);s.controls.append(move);
+  const del=iconButton(s.deleting?'times':'trash',s.deleting?'Cancel deletion':'Delete tokens: select an image',()=>{s.deleting=!s.deleting;s.picking=false;draw(s);});
+  del.classList.add('avtf-delete-button');del.classList.toggle('avtf-selected',s.deleting);del.setAttribute('aria-pressed',String(s.deleting));s.controls.append(del);
   if(canImport(actor))s.controls.append(iconButton('file-import','Import images from a Foundry folder',()=>importFolder(s)));
  }
- s.hint.hidden=!s.picking;s.hint.replaceChildren();if(s.picking){const label=make('span','','Move to: '),dest=make('select','avtf-move-destination');for(const f of [{id:ROOT,name:'Unfiled'},...sorted]){const opt=make('option','',f.name);opt.value=f.id;dest.append(opt);}if(![ROOT,...sorted.map(f=>f.id)].includes(s.destination))s.destination=ROOT;dest.value=s.destination;dest.addEventListener('change',ev=>{ev.stopPropagation();s.destination=dest.value;});label.append(dest);s.hint.append(label,make('div','','Click tokens to move them. Click × to finish.'));}
+ s.hint.hidden=!s.picking&&!s.deleting;s.hint.replaceChildren();if(s.picking){const label=make('span','','Move to: '),dest=make('select','avtf-move-destination');for(const f of [{id:ROOT,name:'Unfiled'},...sorted]){const opt=make('option','',f.name);opt.value=f.id;dest.append(opt);}if(![ROOT,...sorted.map(f=>f.id)].includes(s.destination))s.destination=ROOT;dest.value=s.destination;dest.addEventListener('change',ev=>{ev.stopPropagation();s.destination=dest.value;});label.append(dest);s.hint.append(label,make('div','','Click tokens to move them. Click × to finish.'));}
+ if(s.deleting)s.hint.append(make('div','','Click a token to delete it from this actor. Click × to finish.'));
  s.grid.classList.toggle('avtf-picking',s.picking);
+ s.grid.classList.toggle('avtf-deleting',s.deleting);
  for(const n of nodes){
-  if(canEdit){n.draggable=true;for(const img of n.querySelectorAll('img,video'))img.draggable=false;if(!s.wired.has(n)){s.wired.add(n);
-   n.addEventListener('dragstart',ev=>{if(!allowed(s.actor))return;ev.stopPropagation();s.dragKey=keyOf(n);ev.dataTransfer.setData('text/plain',s.dragKey);ev.dataTransfer.effectAllowed='move';});
+  if(canEdit){n.draggable=!s.deleting;for(const img of n.querySelectorAll('img,video'))img.draggable=false;if(!s.wired.has(n)){s.wired.add(n);
+   n.addEventListener('dragstart',ev=>{if(!allowed(s.actor)||s.deleting){ev.preventDefault();return;}ev.stopPropagation();s.dragKey=keyOf(n);ev.dataTransfer.setData('text/plain',s.dragKey);ev.dataTransfer.effectAllowed='move';});
    n.addEventListener('dragend',ev=>{ev.stopPropagation();s.dragKey=null;bar.querySelectorAll('.avtf-drop').forEach(x=>x.classList.remove('avtf-drop'));});
   }}
  }
@@ -196,11 +227,11 @@ function attach(palette,actor,doc){
  const search=make('input','avtf-search');search.type='search';search.placeholder='Filter tokens...';search.setAttribute('aria-label','Filter tokens in folder');
  const hint=make('div','avtf-hint'),grid=make('div','avtf-grid'),empty=make('div','avtf-empty');empty.hidden=true;
  const items=[...palette.querySelectorAll(':scope > .token-variants-button-select')];
- const s={palette,bar,main,heading,count,controls,search,hint,grid,empty,actor,doc,data:read(actor),wired:new WeakSet(),picking:false,destination:ROOT,dragKey:null,query:''};states.set(palette,s);
+ const s={palette,bar,main,heading,count,controls,search,hint,grid,empty,actor,doc,data:read(actor),wired:new WeakSet(),picking:false,deleting:false,confirming:false,destination:ROOT,dragKey:null,query:''};states.set(palette,s);
  grid.append(...items,empty);main.append(header,search,hint,grid);palette.append(bar,main);palette.classList.add('avtf-enabled');
  search.addEventListener('input',()=>{s.query=search.value;updateGrid(s);});
  search.addEventListener('keydown',ev=>ev.stopPropagation());
- palette.addEventListener('click',ev=>{if(!s.picking||!allowed(actor))return;const n=ev.target.closest('.token-variants-button-select');if(!n||!palette.contains(n))return;ev.preventDefault();ev.stopImmediatePropagation();chooseFolder(s,n).catch(report);},true);
+ palette.addEventListener('click',ev=>{if((!s.picking&&!s.deleting)||!allowed(actor))return;const n=ev.target.closest('.token-variants-button-select');if(!n||!palette.contains(n))return;ev.preventDefault();ev.stopImmediatePropagation();(s.deleting?deleteToken(s,n):chooseFolder(s,n)).catch(report);},true);
  for(const e of [bar,header,search,hint]){e.addEventListener('pointerdown',ev=>ev.stopPropagation());e.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});}
  for(const type of ['pointerdown','pointerup','mousedown','mouseup','dragstart','dragend','dragover','drop'])palette.addEventListener(type,ev=>ev.stopPropagation());
  for(const e of [bar,main])e.addEventListener('wheel',ev=>ev.stopPropagation(),{passive:true});

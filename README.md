@@ -3,7 +3,7 @@
 A modified distribution of [Aedif's Token Variant Art 6.1.3](https://github.com/Aedif/TokenVariants/tree/6.1.3), for Foundry VTT v13. Original code and assets are credited to Aedif; this repository contains the folder extension and reproducible packaging workflow. GPL-3.0.
 
 ## Installation
-Install with the manifest URL (once release 6.1.8 is published):
+Install with the manifest URL (once the latest release is published):
 https://raw.githubusercontent.com/Daikaze/Variant-art-NeW/main/module.json
 
 Keep a backup before updating. This replaces token-variants, retaining its original module ID, configuration and flags. lib-wrapper is required. Do not install alongside the upstream version. A runtime test in Foundry is still required.
@@ -25,3 +25,6 @@ Import Folder in the HUD toolbar: select a Foundry File Picker directory and imp
 
 ## 6.1.8
 Keep the token browser open during folder moves, including actor-update HUD rerenders. Move mode uses an inline destination selector and stays active for repeated moves; click × to finish. Drag events are isolated from the canvas. Folder, search and scroll state are restored on move.
+
+## 6.1.9
+Delete tokens using the trash icon in the HUD toolbar. Click a thumbnail and confirm; the image and its aliases are removed from this actor's folder browser, including All tokens, without deleting the source file, scene token, or any other actor's variants. Imported entries and folder assignments are removed; actor-local exclusions prevent search-derived variants from reappearing in this browser. Re-import the source folder to restore its excluded images. Only GMs and actor owners may delete variants. The browser uses the same restoration logic as folder moves.

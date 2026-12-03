@@ -59,3 +59,8 @@
 
 #token-hud .avtf-enabled .avtf-move-destination{display:block;width:100%;height:25px;margin:2px 0 4px;padding:2px 5px;color:var(--avtf-text);background:#101115;border:1px solid var(--avtf-line);border-radius:4px;font-size:12px}
 #token-hud .avtf-enabled .avtf-move-destination option{background:#212228;color:#eeeae2}
+
+/* 6.1.9: explicit actor-local deletion mode. */
+#token-hud .avtf-enabled .avtf-delete-button.avtf-selected{color:#ffb5b5!important;background:#762f36!important;border-color:#d97d7d!important}
+#token-hud .avtf-enabled .avtf-deleting .token-variants-button-select{cursor:crosshair;border-style:dashed!important}
+#token-hud .avtf-enabled .avtf-deleting .token-variants-button-select:hover{border-color:#f28b8b!important;background:#522d34!important}
