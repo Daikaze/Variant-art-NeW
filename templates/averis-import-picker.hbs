@@ -1,0 +1,22 @@
+<section class="avtf-import-content">
+  <header class="avtf-import-header"><h2>Select token art</h2><p class="avtf-import-directory">{{directory}}</p><p>Click any number of images to select them. Only selected files will be imported.</p></header>
+  <input type="search" data-avtf-search value="{{query}}" placeholder="Search images by filename..." aria-label="Search token art">
+  <div class="avtf-import-tools">
+    <button type="button" data-avtf-select-visible>Select visible</button>
+    <button type="button" data-avtf-deselect-visible>Deselect visible</button>
+    <button type="button" data-avtf-select-all>Select all</button>
+    <button type="button" data-avtf-clear>Clear selection</button>
+  </div>
+  <div class="avtf-import-count" data-avtf-count aria-live="polite">0 selected / {{total}} files</div>
+  <div class="avtf-import-grid">
+    {{#each files}}
+    <button type="button" class="avtf-import-card" data-avtf-path="{{path}}" title="{{name}}" aria-pressed="false">
+      {{#if video}}<video src="{{path}}" preload="metadata" muted playsinline></video>{{else}}<img src="{{path}}" alt="" loading="lazy" decoding="async">{{/if}}
+      <span class="avtf-import-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+      <span class="avtf-import-name">{{name}}</span>
+    </button>
+    {{/each}}
+    <p data-avtf-empty hidden>No matching files.</p>
+  </div>
+  <footer class="avtf-import-footer"><button type="button" data-avtf-cancel>Cancel</button><button type="button" data-avtf-add disabled>Add selected (0)</button></footer>
+</section>

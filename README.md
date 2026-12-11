@@ -28,3 +28,6 @@ Keep the token browser open during folder moves, including actor-update HUD rere
 
 ## 6.1.9
 Delete tokens using the trash icon in the HUD toolbar. Click a thumbnail and confirm; the image and its aliases are removed from this actor's folder browser, including All tokens, without deleting the source file, scene token, or any other actor's variants. Imported entries and folder assignments are removed; actor-local exclusions prevent search-derived variants from reappearing in this browser. Re-import the source folder to restore its excluded images. Only GMs and actor owners may delete variants. The browser uses the same restoration logic as folder moves.
+
+## 6.1.10
+Import Folder now opens a native resizable image picker after selecting a physical folder. Nothing is selected initially. Click thumbnails to toggle individual files; search, select/deselect visible results, select all, or clear. Selections persist across search filters. Add selected imports only the confirmed files; cancel/close never changes actor data. The existing destination folder behavior and actor/import permissions are preserved. Files are not copied or deleted. No live Foundry runtime test has been performed.

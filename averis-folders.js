@@ -1,6 +1,7 @@
 /* Averis folder extension to Token Variant Art by Aedif.
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+import {AverisImportPicker} from './averis-import-picker.mjs';
 const NS='token-variants', FLAG='averisFoldersV1', ROOT='__root__', ALL='__all__';
 const states=new WeakMap(), selections=new Map(), pending=new Map();
 let observer;
@@ -127,8 +128,10 @@ function importFolder(s){
    const source=fp.activeSource||'data',dir=fp.result?.target??path,bucket=fp.result?.bucket;
    if(typeof dir!=='string')throw Error('No directory selected.');
    const result=await Picker.browse(source,dir,{type:'imagevideo',...(bucket?{bucket}:{})});
-   const files=[...new Set((result.files||[]).filter(f=>typeof f==='string'&&/\.(jpe?g|png|svg|webp|gif|mp4|ogg|webm|m4v)$/i.test(f)).map(decoded))];
-   if(!files.length){ui.notifications.warn('No supported images or videos in this folder.');return;}
+   const available=[...new Set((result.files||[]).filter(f=>typeof f==='string'&&/\.(jpe?g|png|svg|webp|gif|mp4|ogg|webm|m4v)$/i.test(f)).map(decoded))];
+   if(!available.length){ui.notifications.warn('No supported images or videos in this folder.');return;}
+   const files=await AverisImportPicker.choose(available,decoded(dir));
+   if(!files?.length||!canImport(s.actor))return;
    const name=decoded(dir).replace(/\/+$/,'').split('/').pop()||'Imported tokens';
    let folderId=target;
    if(target===ALL||target===ROOT){
@@ -205,7 +208,7 @@ function draw(s){
   move.classList.toggle('avtf-selected',s.picking);s.controls.append(move);
   const del=iconButton(s.deleting?'times':'trash',s.deleting?'Cancel deletion':'Delete tokens: select an image',()=>{s.deleting=!s.deleting;s.picking=false;draw(s);});
   del.classList.add('avtf-delete-button');del.classList.toggle('avtf-selected',s.deleting);del.setAttribute('aria-pressed',String(s.deleting));s.controls.append(del);
-  if(canImport(actor))s.controls.append(iconButton('file-import','Import images from a Foundry folder',()=>importFolder(s)));
+  if(canImport(actor))s.controls.append(iconButton('file-import','Choose images from a Foundry folder',()=>importFolder(s)));
  }
  s.hint.hidden=!s.picking&&!s.deleting;s.hint.replaceChildren();if(s.picking){const label=make('span','','Move to: '),dest=make('select','avtf-move-destination');for(const f of [{id:ROOT,name:'Unfiled'},...sorted]){const opt=make('option','',f.name);opt.value=f.id;dest.append(opt);}if(![ROOT,...sorted.map(f=>f.id)].includes(s.destination))s.destination=ROOT;dest.value=s.destination;dest.addEventListener('change',ev=>{ev.stopPropagation();s.destination=dest.value;});label.append(dest);s.hint.append(label,make('div','','Click tokens to move them. Click × to finish.'));}
  if(s.deleting)s.hint.append(make('div','','Click a token to delete it from this actor. Click × to finish.'));
