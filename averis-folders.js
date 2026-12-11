@@ -119,9 +119,9 @@ function canImport(actor){
 function decoded(path){try{return decodeURI(path);}catch{return path;}}
 function baseName(path){return decoded(path).split(/[\\/]/).pop().split('.').slice(0,-1).join('.');}
 function importFolder(s){
- if(!canImport(s.actor))return;
+ if(!canImport(s.actor)){ui.notifications.warn('Token Variant Art: import requires HUD Full Access for your role.');return;}
  const target=current(s);
- const Picker=foundry.applications.apps.FilePicker.implementation;
+ const Picker=foundry.applications.apps.FilePicker.implementation??foundry.applications.apps.FilePicker;
  new Picker({type:'folder',activeSource:'data',callback:async(path,fp)=>{
   try{
    if(!canImport(s.actor))return;
@@ -208,8 +208,17 @@ function draw(s){
   move.classList.toggle('avtf-selected',s.picking);s.controls.append(move);
   const del=iconButton(s.deleting?'times':'trash',s.deleting?'Cancel deletion':'Delete tokens: select an image',()=>{s.deleting=!s.deleting;s.picking=false;draw(s);});
   del.classList.add('avtf-delete-button');del.classList.toggle('avtf-selected',s.deleting);del.setAttribute('aria-pressed',String(s.deleting));s.controls.append(del);
-  if(canImport(actor))s.controls.append(iconButton('file-import','Choose images from a Foundry folder',()=>importFolder(s)));
+  
  }
+ s.importRow.replaceChildren();
+ if(canEdit){
+  const add=button('Add Selected Art','Browse a folder, then choose individual images',()=>importFolder(s));
+  add.prepend(icon('images'));add.classList.add('avtf-add-art');
+  add.disabled=!canImport(actor);
+  if(add.disabled)add.title='Requires Token Variant Art HUD Full Access for your role (or GM).';
+  s.importRow.append(add);
+ }
+ s.importRow.hidden=!canEdit;
  s.hint.hidden=!s.picking&&!s.deleting;s.hint.replaceChildren();if(s.picking){const label=make('span','','Move to: '),dest=make('select','avtf-move-destination');for(const f of [{id:ROOT,name:'Unfiled'},...sorted]){const opt=make('option','',f.name);opt.value=f.id;dest.append(opt);}if(![ROOT,...sorted.map(f=>f.id)].includes(s.destination))s.destination=ROOT;dest.value=s.destination;dest.addEventListener('change',ev=>{ev.stopPropagation();s.destination=dest.value;});label.append(dest);s.hint.append(label,make('div','','Click tokens to move them. Click × to finish.'));}
  if(s.deleting)s.hint.append(make('div','','Click a token to delete it from this actor. Click × to finish.'));
  s.grid.classList.toggle('avtf-picking',s.picking);
@@ -228,14 +237,14 @@ function attach(palette,actor,doc){
  const bar=make('aside','avtf-bar'),main=make('section','avtf-main'),header=make('div','avtf-main-head'),heading=make('strong','avtf-heading'),count=make('span','avtf-count'),controls=make('div','avtf-controls');
  header.append(heading,count,controls);
  const search=make('input','avtf-search');search.type='search';search.placeholder='Filter tokens...';search.setAttribute('aria-label','Filter tokens in folder');
- const hint=make('div','avtf-hint'),grid=make('div','avtf-grid'),empty=make('div','avtf-empty');empty.hidden=true;
+ const importRow=make('div','avtf-import-row'),hint=make('div','avtf-hint'),grid=make('div','avtf-grid'),empty=make('div','avtf-empty');empty.hidden=true;
  const items=[...palette.querySelectorAll(':scope > .token-variants-button-select')];
- const s={palette,bar,main,heading,count,controls,search,hint,grid,empty,actor,doc,data:read(actor),wired:new WeakSet(),picking:false,deleting:false,confirming:false,destination:ROOT,dragKey:null,query:''};states.set(palette,s);
- grid.append(...items,empty);main.append(header,search,hint,grid);palette.append(bar,main);palette.classList.add('avtf-enabled');
+ const s={palette,bar,main,heading,count,controls,search,importRow,hint,grid,empty,actor,doc,data:read(actor),wired:new WeakSet(),picking:false,deleting:false,confirming:false,destination:ROOT,dragKey:null,query:''};states.set(palette,s);
+ grid.append(...items,empty);main.append(header,importRow,search,hint,grid);palette.append(bar,main);palette.classList.add('avtf-enabled');
  search.addEventListener('input',()=>{s.query=search.value;updateGrid(s);});
  search.addEventListener('keydown',ev=>ev.stopPropagation());
  palette.addEventListener('click',ev=>{if((!s.picking&&!s.deleting)||!allowed(actor))return;const n=ev.target.closest('.token-variants-button-select');if(!n||!palette.contains(n))return;ev.preventDefault();ev.stopImmediatePropagation();(s.deleting?deleteToken(s,n):chooseFolder(s,n)).catch(report);},true);
- for(const e of [bar,header,search,hint]){e.addEventListener('pointerdown',ev=>ev.stopPropagation());e.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});}
+ for(const e of [bar,header,importRow,search,hint]){e.addEventListener('pointerdown',ev=>ev.stopPropagation());e.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();});}
  for(const type of ['pointerdown','pointerup','mousedown','mouseup','dragstart','dragend','dragover','drop'])palette.addEventListener(type,ev=>ev.stopPropagation());
  for(const e of [bar,main])e.addEventListener('wheel',ev=>ev.stopPropagation(),{passive:true});
  draw(s);

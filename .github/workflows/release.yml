@@ -31,7 +31,7 @@ jobs:
           (cd source && npm install --no-audit --no-fund && npm run build)
           cp source/token-variants/bundle/token-variants.js dist/bundle/
           if [ -f source/token-variants/bundle/token-variants.js.map ]; then cp source/token-variants/bundle/token-variants.js.map dist/bundle/; fi
-          cp module.json averis-folders.js averis-folders.css averis-import-picker.mjs averis-import-selection.mjs dist/
+          cp module.json averis-folders.js averis-folders.css averis-folders-6.1.11.js averis-folders-6.1.11.css averis-import-picker.mjs averis-import-selection.mjs dist/
           mkdir -p dist/templates
           cp templates/averis-import-picker.hbs dist/templates/
           curl --fail --location https://raw.githubusercontent.com/Aedif/TokenVariants/6.1.3/LICENSE -o dist/LICENSE

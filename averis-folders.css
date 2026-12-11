@@ -78,3 +78,7 @@
 .avtf-import-check{position:absolute;right:5px;top:5px;width:22px;height:22px;display:grid;place-items:center;background:#17171b;border:1px solid #b5b0a7;border-radius:4px;color:transparent;}
 .avtf-import-window .avtf-import-card.avtf-import-selected{border:2px solid #e6b968;background:#4a3925;color:#fff4db;}.avtf-import-selected .avtf-import-check{background:#e6b968;color:#1b1814;border-color:#e6b968;}
 .avtf-import-window .avtf-import-card:hover,.avtf-import-window .avtf-import-card:focus-visible{outline:2px solid #e6b968;outline-offset:-2px;}.avtf-import-content [hidden]{display:none!important;}.avtf-import-grid>p{grid-column:1/-1;}
+
+#token-hud .avtf-enabled .avtf-import-row{flex:0 0 auto;padding:5px 7px 0;min-width:0;}
+#token-hud .avtf-enabled .avtf-add-art{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:29px;background:#514129;color:#fff4d8;border:1px solid #bca16b;font-weight:600;white-space:normal;}
+#token-hud .avtf-enabled .avtf-add-art:disabled{opacity:.55;cursor:not-allowed;}

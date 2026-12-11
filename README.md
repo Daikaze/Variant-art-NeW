@@ -31,3 +31,6 @@ Delete tokens using the trash icon in the HUD toolbar. Click a thumbnail and con
 
 ## 6.1.10
 Import Folder now opens a native resizable image picker after selecting a physical folder. Nothing is selected initially. Click thumbnails to toggle individual files; search, select/deselect visible results, select all, or clear. Selections persist across search filters. Add selected imports only the confirmed files; cancel/close never changes actor data. The existing destination folder behavior and actor/import permissions are preserved. Files are not copied or deleted. No live Foundry runtime test has been performed.
+
+## 6.1.11
+A full-width Add Selected Art button is visible below the HUD browser heading for actor owners and GMs. It is disabled with an explanation if the role lacks existing import permission. The selective importer remains unchanged. Versioned extension assets avoid stale browser caches. Foundry runtime testing is still needed.
