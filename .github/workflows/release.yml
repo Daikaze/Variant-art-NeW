@@ -2,7 +2,7 @@ name: Build Averis Token Variant Art
 on:
   push:
     branches: [main]
-    paths: ['module.json', 'averis-folders.js', 'averis-folders.css', 'averis-import-picker.mjs', 'averis-import-selection.mjs', 'templates/**', 'tests/**', 'patch-upstream.py', '.github/workflows/release.yml']
+    paths: ['module.json', 'averis-folders.js', 'averis-folders.css', 'averis-import-picker.mjs', 'averis-import-selection.mjs', 'averis-import-browser.mjs', 'averis-import-picker-*.mjs', 'templates/**', 'tests/**', 'patch-upstream.py', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,7 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test selective import
         run: |
-          node --check averis-import-picker.mjs
+          node --check averis-import-picker-6.1.12.mjs
+          node --check averis-import-browser.mjs
           node --test tests/*.test.mjs
       - name: Fetch pinned upstream distribution
         run: |
@@ -31,13 +32,13 @@ jobs:
           (cd source && npm install --no-audit --no-fund && npm run build)
           cp source/token-variants/bundle/token-variants.js dist/bundle/
           if [ -f source/token-variants/bundle/token-variants.js.map ]; then cp source/token-variants/bundle/token-variants.js.map dist/bundle/; fi
-          cp module.json averis-folders.js averis-folders.css averis-folders-6.1.11.js averis-folders-6.1.11.css averis-import-picker.mjs averis-import-selection.mjs dist/
+          cp module.json averis-folders.js averis-folders.css averis-folders-6.1.12.js averis-folders-6.1.12.css averis-import-picker-6.1.12.mjs averis-import-browser.mjs averis-import-selection.mjs dist/
           mkdir -p dist/templates
-          cp templates/averis-import-picker.hbs dist/templates/
+          cp templates/averis-import-picker-6.1.12.hbs dist/templates/
           curl --fail --location https://raw.githubusercontent.com/Aedif/TokenVariants/6.1.3/LICENSE -o dist/LICENSE
           node --input-type=module --check < dist/averis-folders.js
-          node --check dist/averis-import-picker.mjs
-          test -f dist/templates/averis-import-picker.hbs
+          node --check dist/averis-import-picker-6.1.12.mjs
+          test -f dist/templates/averis-import-picker-6.1.12.hbs
           (cd dist && zip -qr ../token-variants.zip .)
       - name: Publish installable package
         env:

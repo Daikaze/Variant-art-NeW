@@ -1,7 +1,7 @@
 /* Averis folder extension to Token Variant Art by Aedif.
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-import {AverisImportPicker} from './averis-import-picker.mjs';
+import {AverisImportPicker} from './averis-import-picker-6.1.12.mjs';
 const NS='token-variants', FLAG='averisFoldersV1', ROOT='__root__', ALL='__all__';
 const states=new WeakMap(), selections=new Map(), pending=new Map();
 let observer;
@@ -118,20 +118,15 @@ function canImport(actor){
 }
 function decoded(path){try{return decodeURI(path);}catch{return path;}}
 function baseName(path){return decoded(path).split(/[\\/]/).pop().split('.').slice(0,-1).join('.');}
-function importFolder(s){
+const lastImportDirectory=new Map();
+async function importFolder(s){
  if(!canImport(s.actor)){ui.notifications.warn('Token Variant Art: import requires HUD Full Access for your role.');return;}
  const target=current(s);
- const Picker=foundry.applications.apps.FilePicker.implementation??foundry.applications.apps.FilePicker;
- new Picker({type:'folder',activeSource:'data',callback:async(path,fp)=>{
-  try{
-   if(!canImport(s.actor))return;
-   const source=fp.activeSource||'data',dir=fp.result?.target??path,bucket=fp.result?.bucket;
-   if(typeof dir!=='string')throw Error('No directory selected.');
-   const result=await Picker.browse(source,dir,{type:'imagevideo',...(bucket?{bucket}:{})});
-   const available=[...new Set((result.files||[]).filter(f=>typeof f==='string'&&/\.(jpe?g|png|svg|webp|gif|mp4|ogg|webm|m4v)$/i.test(f)).map(decoded))];
-   if(!available.length){ui.notifications.warn('No supported images or videos in this folder.');return;}
-   const files=await AverisImportPicker.choose(available,decoded(dir));
-   if(!files?.length||!canImport(s.actor))return;
+ try{
+   const choice=await AverisImportPicker.choose({directory:lastImportDirectory.get(actorKey(s.actor))??''});
+   if(!choice?.files?.length||!canImport(s.actor))return;
+   const files=[...new Set(choice.files.map(decoded))],dir=choice.directory;
+   lastImportDirectory.set(actorKey(s.actor),dir);
    const name=decoded(dir).replace(/\/+$/,'').split('/').pop()||'Imported tokens';
    let folderId=target;
    if(target===ALL||target===ROOT){
@@ -153,8 +148,7 @@ function importFolder(s){
     if(s.palette.isConnected&&replacement?.[0]){replacement.addClass('active');s.palette.replaceWith(replacement[0]);}
    }
    ui.notifications.info('Imported '+files.length+' token image(s).');
-  }catch(e){report(e);}
- }}).render(true);
+ }catch(e){report(e);}
 }
 function addImported(d,files,folderId,s){
  const seen=new Set(d.imports.map(v=>JSON.stringify([v.path,v.name])));

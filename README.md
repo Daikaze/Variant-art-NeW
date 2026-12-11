@@ -34,3 +34,6 @@ Import Folder now opens a native resizable image picker after selecting a physic
 
 ## 6.1.11
 A full-width Add Selected Art button is visible below the HUD browser heading for actor owners and GMs. It is disabled with an explanation if the role lacks existing import permission. The selective importer remains unchanged. Versioned extension assets avoid stale browser caches. Foundry runtime testing is still needed.
+
+## 6.1.12
+Add Selected Art now opens an integrated folder and thumbnail browser directly, instead of an image-hiding folder-only FilePicker. Navigate directories, enter paths, switch User Data/Core Data, and select any number of media files in the current folder. A native image browser remains available to select a directory on other storage sources. Unrestricted browse plus image/video fallback, explicit errors and file counts. Changing folders clears selection; cancel never imports. Original actor flags and permission rules remain. No live Foundry runtime test.
